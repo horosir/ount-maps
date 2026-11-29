@@ -74,9 +74,16 @@ for C in "${COUNTRIES[@]}"; do
     else echo "⚠ مفيش مصدر OSM اتحمّل — هنكمّل بالخريطة الأساسية بس (طبقة التفاصيل هتتضاف فى تشغيل لاحق)"; fi
   fi
   [ "$FAKE" = "1" ] && HAVE_DET=1
+  # #180: التضاريس (ارتفاعات Terrarium من AWS Terrain Tiles — بيانات مفتوحة) كملف PMTiles منفصل بينزل مع الخريطة
+  HAVE_TER=0
+  if [ "$FAKE" = "1" ]; then head -c 800000 /dev/urandom > "ter_$C.pmtiles"; HAVE_TER=1
+  elif python3 "$(dirname "$0")/terrain_build.py" "$BB" "${TERZ:-10}" "ter_$C.mbtiles" && pmtiles convert "ter_$C.mbtiles" "ter_$C.pmtiles"; then HAVE_TER=1
+  else echo "⚠ التضاريس فشلت — هنكمّل من غيرها"; fi
+  rm -f "ter_$C.mbtiles"
   add_entry "$C" "$NAME" "$BUILD" "base_$C.pmtiles"
   [ "$HAVE_DET" = "1" ] && add_entry "${C}-details" "${NAME} — التفاصيل (آبار/عيون/كهوف/ترع/قناطر…)" "$BUILD" "det_$C.pmtiles"
-  rm -f "base_$C.pmtiles" "det_$C.pmtiles"
+  [ "$HAVE_TER" = "1" ] && add_entry "${C}-terrain" "${NAME} — التضاريس (ارتفاعات)" "$BUILD" "ter_$C.pmtiles"
+  rm -f "base_$C.pmtiles" "det_$C.pmtiles" "ter_$C.pmtiles"
 done
 
 { printf '{"v":1,"built":"%s","attribution":"© OpenStreetMap contributors (ODbL) · Protomaps","maps":[' "$(date -u +%FT%TZ)"; (IFS=,; echo -n "${ENTRIES[*]}"); printf ']}\n'; } > maps_manifest.json
